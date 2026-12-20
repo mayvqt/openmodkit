@@ -1,0 +1,28 @@
+/* The Obsidian palette. Components use these names, never raw colours. */
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+
+  --obsidian: #14121a;
+  --panel: #2a2632;
+  --dusk: #665b85;
+  --muted: #6e6878;
+  --grey: #b9b3c2;
+  --warm-white: #f7f3ef;
+  --pale: #ede3f5;
+  --terracotta: #d97757;
+  --lilac: #c9a6e8;
+  --rose: #e8506a;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--obsidian);
+  color: var(--warm-white);
+}

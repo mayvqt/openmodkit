@@ -11,3 +11,6 @@ include_dir = "0.7"
 serde.workspace = true
 thiserror.workspace = true
 toml = "0.9"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"

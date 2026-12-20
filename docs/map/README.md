@@ -11,7 +11,7 @@ page here, holding a `<!-- generated: map <globs> -->` block.
 | --- | --- | --- | --- |
 | `app` | The desktop app: a Tauri window over `openmodkit-core`. |  |  |
 | `crates/core` | Game definitions and mod management logic shared by every front end. | unit tests |  |
-| `crates/mtframework` | Reads and writes the archive formats of Capcom's MT Framework engine. | unit tests |  |
+| `crates/mtframework` | Reads and writes the archive formats of Capcom's MT Framework engine. | [tests/](../../crates/mtframework/tests), unit tests |  |
 | `docs` | Longer docs and decisions; this map's hand-kept half is `map.toml`. |  |  |
 | `games` | One TOML file per supported game; the file name is the game's id. | [game.rs](../../crates/core/src/game.rs) |  |
 | `scripts` | Repository tooling; each script's header says what it does. | [check](../../scripts/check) |  |

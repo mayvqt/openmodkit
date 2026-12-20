@@ -36,6 +36,10 @@ if [ "$mode" != slow ]; then
 fi
 
 if [ "$mode" != quick ]; then
+    # The app embeds the built interface, so it must exist before cargo runs.
+    npm --prefix app ci --silent
+    npm --prefix app run --silent check
+    npm --prefix app run --silent build
     cargo clippy --workspace --all-targets --quiet -- -D warnings
     cargo test --workspace --quiet
 fi
