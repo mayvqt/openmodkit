@@ -1,22 +1,42 @@
 :root {
   color-scheme: dark;
   font-family: system-ui, sans-serif;
+
+  --obsidian: #14121a;
+  --panel: #2a2632;
+  --dusk: #665b85;
+  --muted: #6e6878;
+  --grey: #b9b3c2;
+  --warm-white: #f7f3ef;
+  --pale: #ede3f5;
+  --terracotta: #d97757;
+  --lilac: #c9a6e8;
+  --rose: #e8506a;
 }
 
 body {
   margin: 0;
-  background: #15171c;
-  color: #e6e8ee;
+  background: var(--obsidian);
+  color: var(--warm-white);
 }
 
 header {
   padding: 0.75rem 1.25rem;
-  border-bottom: 1px solid #2a2e38;
+  border-bottom: 1px solid var(--panel);
 }
 
 h1 {
   margin: 0;
   font-size: 1.1rem;
+  color: var(--terracotta);
+}
+
+h2 {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--grey);
 }
 
 main {
@@ -29,12 +49,17 @@ main {
 }
 
 #games li {
-  padding: 0.6rem 0.8rem;
-  border: 1px solid #2a2e38;
-  border-radius: 6px;
+  padding: 0.7rem 0.9rem;
+  background: var(--panel);
+  border-radius: 8px;
   margin-bottom: 0.5rem;
 }
 
+#games li:hover {
+  background: var(--dusk);
+  color: var(--pale);
+}
+
 #error {
-  color: #ff8a80;
+  color: var(--rose);
 }
