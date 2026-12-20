@@ -72,7 +72,7 @@ pub fn read(bytes: &[u8]) -> Result<Vec<Entry>, ArcError> {
         })?;
 
     let mut entries = Vec::with_capacity(count);
-    for raw in table.chunks_exact(ENTRY_LEN) {
+    for raw in table.as_chunks::<ENTRY_LEN>().0 {
         let name = &raw[..NAME_LEN];
         let name_end = name.iter().position(|&b| b == 0).unwrap_or(NAME_LEN);
         let path = String::from_utf8_lossy(&name[..name_end]).into_owned();
