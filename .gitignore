@@ -6,3 +6,5 @@ __pycache__/
 /.local/
 /target/
 /app/gen/
+node_modules/
+/app/dist/

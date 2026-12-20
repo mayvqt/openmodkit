@@ -11,4 +11,5 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 openmodkit-core.workspace = true
+serde.workspace = true
 tauri = { version = "2", features = [] }
