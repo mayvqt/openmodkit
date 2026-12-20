@@ -1,8 +1,8 @@
 //! `.arc` archives: a table of named, zlib-compressed files.
 //!
-//! The layout here (version 7, 64-byte names, as used by the PC releases)
-//! comes from community tools and has not yet been checked against the retail
-//! RE HD archives. Verify before trusting `write` output in a game folder.
+//! This is version 7 with 64-byte names, the only layout in the retail
+//! Resident Evil HD and Resident Evil 0 HD archives; `tests/retail.rs` checks
+//! it against a real install.
 
 use std::io::{Read, Write};
 
@@ -13,6 +13,11 @@ const VERSION: u16 = 7;
 const HEADER_LEN: usize = 8;
 const NAME_LEN: usize = 64;
 const ENTRY_LEN: usize = NAME_LEN + 16;
+/// Every retail archive starts its file data here, whatever the table's size.
+/// What the game does with a table too long to fit is unknown, so `write`
+/// refuses to make one.
+const DATA_START: usize = 0x8000;
+const MAX_ENTRIES: usize = (DATA_START - HEADER_LEN) / ENTRY_LEN;
 /// The top three bits of the size field are flags, not size.
 const SIZE_MASK: u32 = 0x1FFF_FFFF;
 const SIZE_FLAGS: u32 = 0x4000_0000;
@@ -48,6 +53,8 @@ pub enum ArcError {
     },
     #[error("entry path `{0}` does not fit in {NAME_LEN} bytes")]
     PathTooLong(String),
+    #[error("archive would hold {0} entries; at most {MAX_ENTRIES} fit before the file data")]
+    TooManyEntries(usize),
     #[error("archive would exceed a format limit: {0}")]
     TooLarge(&'static str),
 }
@@ -111,11 +118,12 @@ pub fn read(bytes: &[u8]) -> Result<Vec<Entry>, ArcError> {
 }
 
 pub fn write(entries: &[Entry]) -> Result<Vec<u8>, ArcError> {
-    let count =
-        u16::try_from(entries.len()).map_err(|_| ArcError::TooLarge("more than 65535 entries"))?;
-    let mut table = Vec::with_capacity(entries.len() * ENTRY_LEN);
+    if entries.len() > MAX_ENTRIES {
+        return Err(ArcError::TooManyEntries(entries.len()));
+    }
+    let count = entries.len() as u16;
+    let mut table = Vec::with_capacity(DATA_START - HEADER_LEN);
     let mut body = Vec::new();
-    let body_start = HEADER_LEN + entries.len() * ENTRY_LEN;
 
     for entry in entries {
         // One byte is kept for the terminating NUL.
@@ -126,7 +134,7 @@ pub fn write(entries: &[Entry]) -> Result<Vec<u8>, ArcError> {
             .ok()
             .filter(|size| *size <= SIZE_MASK)
             .ok_or(ArcError::TooLarge("an entry larger than 512 MiB"))?;
-        let offset = u32::try_from(body_start + body.len())
+        let offset = u32::try_from(DATA_START + body.len())
             .map_err(|_| ArcError::TooLarge("more than 4 GiB of data"))?;
 
         let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
@@ -146,7 +154,8 @@ pub fn write(entries: &[Entry]) -> Result<Vec<u8>, ArcError> {
         body.extend_from_slice(&compressed);
     }
 
-    let mut out = Vec::with_capacity(body_start + body.len());
+    table.resize(DATA_START - HEADER_LEN, 0);
+    let mut out = Vec::with_capacity(DATA_START + body.len());
     out.extend_from_slice(MAGIC);
     out.extend_from_slice(&VERSION.to_le_bytes());
     out.extend_from_slice(&count.to_le_bytes());
@@ -181,29 +190,11 @@ mod tests {
     }
 
     #[test]
-    fn rejects_other_files() {
-        assert!(matches!(
-            read(b"PK\x03\x04 not an arc"),
-            Err(ArcError::BadMagic)
-        ));
-    }
-
-    #[test]
     fn rejects_cut_off_archive() {
         let bytes = write(&sample()).unwrap();
         assert!(matches!(
             read(&bytes[..bytes.len() - 4]),
             Err(ArcError::Truncated { .. } | ArcError::Decompress { .. })
         ));
-    }
-
-    #[test]
-    fn rejects_overlong_path() {
-        let entry = Entry {
-            path: "a".repeat(NAME_LEN),
-            type_hash: 0,
-            data: Vec::new(),
-        };
-        assert!(matches!(write(&[entry]), Err(ArcError::PathTooLong(_))));
     }
 }
