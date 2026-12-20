@@ -1,0 +1,53 @@
+name: Full gate
+
+on:
+  # Ready PRs, weekly on main (for changes from outside the repository, such
+  # as dependencies or the runner image), and by hand. Not again on the merge
+  # to main: branch protection blocks merging an outdated PR, so the PR run
+  # already tested the merged tree.
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    - cron: "30 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer push to the same PR or branch cancels the older run.
+  group: full-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    # On PRs only the slow half: Checks runs the quick half beside it. Always
+    # reports, so it can be a required check; docs-only PRs skip the build.
+    name: Full gate
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history, so the PR's base is here to diff against.
+          fetch-depth: 0
+      # Docs, Markdown and scripts/docs.py (run only by the quick check) need no build.
+      - name: Skip the build when only docs changed
+        id: changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        # If the base is missing, the diff fails and the build runs anyway.
+        run: |
+          if files=$(git diff --name-only "$BASE" HEAD) && ! grep -qvE '^docs/|\.md$|^scripts/docs\.py$' <<< "$files"; then
+            echo "Only docs changed; nothing to build."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install the webview libraries the app links
+        if: steps.changes.outputs.code != 'false'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: Build and test
+        if: steps.changes.outputs.code != 'false'
+        run: scripts/check ${{ github.event_name == 'pull_request' && 'slow' || 'full' }}

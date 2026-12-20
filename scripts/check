@@ -1,0 +1,41 @@
+#!/bin/bash
+# Run the repository's checks: scripts/check [quick|slow|full]. quick (the
+# default) is fast and builds nothing; slow is the build and slow tests; full
+# is both. Local runs, anvil land and CI all call this, so the list lives
+# here only. Keep it quiet: print failures, not progress. CHECK_BASE
+# (default origin/main) bounds the whitespace check.
+set -euo pipefail
+mode=${1:-quick}
+case "$mode" in
+    quick|slow|full) ;;
+    -h|--help) sed -n '2,6p' "$0" | cut -c3-; exit 0 ;;
+    *) echo "usage: scripts/check [quick|slow|full]" >&2; exit 2 ;;
+esac
+cd "$(dirname "$0")/.."
+
+if [ "$mode" != slow ]; then
+    # Regenerates stale doc blocks locally; CI only checks them.
+    python3 scripts/docs.py ${CI:+--check}
+    # Whitespace in every commit of the branch, not just the net diff: a fix
+    # in a later commit still leaves the bad one in history. Needs the full
+    # history, or the check would quietly shrink to HEAD.
+    base=${CHECK_BASE:-origin/main}
+    if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+        echo "check: shallow clone; fetch the full history first" >&2; exit 1
+    elif git rev-parse -q --verify "$base^{commit}" >/dev/null; then
+        for commit in $(git rev-list --no-merges "$base..HEAD"); do
+            git show --format= --check "$commit" || { echo "check: whitespace errors in $commit" >&2; exit 1; }
+        done
+    elif [ -n "${CHECK_BASE:-}" ]; then
+        echo "check: CHECK_BASE $CHECK_BASE is not in this clone; fetch it first" >&2; exit 1
+    else
+        echo "check: no origin/main; the whitespace check covers HEAD only" >&2
+        git show --format= --check HEAD
+    fi
+    cargo fmt --all --check
+fi
+
+if [ "$mode" != quick ]; then
+    cargo clippy --workspace --all-targets --quiet -- -D warnings
+    cargo test --workspace --quiet
+fi

@@ -1,0 +1,32 @@
+# Hand-kept half of the map in docs/map/; scripts/docs.py builds the rest from
+# the tree and each area's own doc comment. Keys are area paths as the map
+# shows them. Per area:
+#   tests: how it is verified: file paths or globs (checked to exist) or words
+#          such as "browser review"
+#   docs:  pages or sections that explain it, as repo-root paths (#anchor ok)
+#   about: what it is, for areas with no doc comment (config, assets) or to
+#          override one (vendored code: "do not edit")
+
+[map]
+# Globs of the paths listed as areas: a trailing / means folders only, !glob
+# removes matches, and only globs starting with . reach hidden paths.
+areas = ["app/", "crates/*/", "games/", "docs/", "scripts/"]
+# Areas matching these must list tests; every file matching test_files must be
+# listed under some area.
+require_tests = []
+test_files = []
+# A map block longer than this fails; split the map into pages instead.
+max_rows = 60
+# Markdown not checked, such as vendored code.
+unchecked = []
+
+["docs"]
+about = "Longer docs and decisions; this map's hand-kept half is `map.toml`."
+
+["scripts"]
+about = "Repository tooling; each script's header says what it does."
+tests = ["scripts/check"]
+
+["games"]
+about = "One TOML file per supported game; the file name is the game's id."
+tests = ["crates/core/src/game.rs"]

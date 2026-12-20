@@ -1,0 +1,36 @@
+name: Checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer push to the PR cancels the older run.
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    # The required PR check: scripts/check quick. The timeout only guards
+    # against hangs; quick halves that compile take minutes on a cold runner.
+    # No build here. Not on main: the
+    # land script brings the PR up to date with main first, so this run
+    # already covered the merged tree.
+    name: Checks
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CHECK_BASE: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history, so the whitespace check sees every commit of the PR
+          # and finds its base locally.
+          fetch-depth: 0
+      - name: Quick checks
+        run: scripts/check quick

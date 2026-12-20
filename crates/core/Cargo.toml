@@ -1,0 +1,13 @@
+[package]
+name = "openmodkit-core"
+description = "Game definitions and mod management logic shared by every openmodkit front end"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+include_dir = "0.7"
+serde.workspace = true
+thiserror.workspace = true
+toml = "0.9"

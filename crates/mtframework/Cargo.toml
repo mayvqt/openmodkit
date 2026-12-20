@@ -1,0 +1,11 @@
+[package]
+name = "openmodkit-mtframework"
+description = "Reads and writes the archive formats of Capcom's MT Framework engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+flate2 = "1"
+thiserror.workspace = true

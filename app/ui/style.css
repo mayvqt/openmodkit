@@ -1,0 +1,40 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: #15171c;
+  color: #e6e8ee;
+}
+
+header {
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid #2a2e38;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+main {
+  padding: 1.25rem;
+}
+
+#games {
+  padding: 0;
+  list-style: none;
+}
+
+#games li {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #2a2e38;
+  border-radius: 6px;
+  margin-bottom: 0.5rem;
+}
+
+#error {
+  color: #ff8a80;
+}
