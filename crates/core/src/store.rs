@@ -118,8 +118,14 @@ impl Store {
     }
 
     /// Unpacks a downloaded archive and adds it to the game's mods, switched
-    /// on and at the highest priority.
-    pub fn install(&self, game: &GameDef, archive: &Path) -> Result<Mod, StoreError> {
+    /// on and at the highest priority. Knowing where the game is installed
+    /// lets more archive layouts be recognised.
+    pub fn install(
+        &self,
+        game: &GameDef,
+        install_dir: Option<&Path>,
+        archive: &Path,
+    ) -> Result<Mod, StoreError> {
         let game_dir = self.game_dir(&game.id);
         let mods_dir = game_dir.join("mods");
         std::fs::create_dir_all(&mods_dir).map_err(io("cannot create", &mods_dir))?;
@@ -132,18 +138,14 @@ impl Store {
             .tempdir_in(&game_dir)
             .map_err(io("cannot create a folder in", &game_dir))?;
         archive::extract(archive, staging.path())?;
-        let root = layout::find_root(staging.path(), &game.root_markers)?;
+        let placement = layout::place(staging.path(), &game.root_markers, install_dir)?;
 
         let file_name = archive
             .file_name()
             .unwrap_or_default()
             .to_string_lossy()
             .into_owned();
-        let name = archive
-            .file_stem()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned();
+        let name = display_name(&archive.file_stem().unwrap_or_default().to_string_lossy());
         let installed = Mod {
             id: free_id(&mods_dir, &name),
             name,
@@ -158,7 +160,10 @@ impl Store {
             source: &installed.source,
         })
         .expect("a mod's description is always valid TOML");
-        let result = std::fs::rename(&root, mod_dir.join("files"))
+        let files = mod_dir.join("files").join(&placement.under);
+        let parent = files.parent().expect("inside the mod's folder");
+        let result = std::fs::create_dir_all(parent)
+            .and_then(|()| std::fs::rename(&placement.source, &files))
             .map_err(io("cannot move the mod's files into", &mod_dir))
             // Written last: a folder without it is an unfinished install.
             .and_then(|()| {
@@ -256,6 +261,23 @@ impl Store {
     }
 }
 
+/// A mod's name from its download's file name. Nexus Mods appends
+/// `-<mod id>-<version, dashed>-<upload time>`, which is dropped.
+fn display_name(file_stem: &str) -> String {
+    let mut parts: Vec<&str> = file_stem.split('-').collect();
+    let is_upload_time = |part: &str| part.len() >= 9 && part.bytes().all(|b| b.is_ascii_digit());
+    if parts.len() > 2 && parts.last().copied().is_some_and(is_upload_time) {
+        parts.pop();
+        let is_version_part =
+            |part: &str| part.len() <= 6 && part.bytes().any(|b| b.is_ascii_digit());
+        while parts.len() > 1 && parts.last().copied().is_some_and(is_version_part) {
+            parts.pop();
+        }
+        return parts.join("-");
+    }
+    file_stem.to_owned()
+}
+
 /// A folder name for a mod called `name` that nothing in `mods_dir` uses yet.
 fn free_id(mods_dir: &Path, name: &str) -> String {
     let slug: String = name
@@ -299,7 +321,7 @@ mod tests {
     #[test]
     fn installs_orders_and_removes_mods() {
         let dir = tempfile::tempdir().unwrap();
-        let archive = dir.path().join("Better Doors-12-1-0.zip");
+        let archive = dir.path().join("Better Doors-12-1-0-1703755282.zip");
         let mut zip = zip::ZipWriter::new(std::fs::File::create(&archive).unwrap());
         let options = zip::write::SimpleFileOptions::default();
         zip.start_file("Better Doors v1/readme.txt", options)
@@ -314,12 +336,13 @@ mod tests {
             ..crate::bundled_games().unwrap().remove(0)
         };
         let store = Store::at(dir.path().join("store"));
-        let first = store.install(&game, &archive).unwrap();
-        let second = store.install(&game, &archive).unwrap();
+        let first = store.install(&game, None, &archive).unwrap();
+        let second = store.install(&game, None, &archive).unwrap();
 
         // The wrapper folders are gone: the files sit at the game root.
-        assert_eq!(first.id, "better-doors-12-1-0");
-        assert_eq!(second.id, "better-doors-12-1-0-2");
+        assert_eq!(first.name, "Better Doors");
+        assert_eq!(first.id, "better-doors");
+        assert_eq!(second.id, "better-doors-2");
         let door = store
             .files_dir(&game.id, &first.id)
             .join("NativePC/arc/door.arc");

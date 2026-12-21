@@ -74,9 +74,11 @@ fn mods(game_id: &str) -> CommandResult<Vec<Mod>> {
 #[tauri::command]
 async fn install_mod(game_id: String, archive: PathBuf) -> CommandResult<Mod> {
     background(move || {
+        let game = game(&game_id)?;
+        let install_dir = steam::find(game.steam_app_id).map_err(text)?.map(|i| i.dir);
         Store::open()
             .map_err(text)?
-            .install(&game(&game_id)?, &archive)
+            .install(&game, install_dir.as_deref(), &archive)
             .map_err(text)
     })
     .await
