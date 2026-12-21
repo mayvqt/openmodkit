@@ -17,7 +17,7 @@
 
   /** The rows as they stand while one is being dragged; unset otherwise. */
   let dragged = $state<{ id: string; rows: Mod[] }>();
-  let list: HTMLUListElement;
+  let list: HTMLOListElement;
 
   // Shown with the winner on top, which is how people read a list.
   let shown = $derived(dragged?.rows ?? [...mods].reverse());
@@ -59,21 +59,21 @@
     onchange(next);
   }
 
-  /** What the mod loses or wins, in words. */
-  function clashes(mod: Mod): string {
+  /** How many shared files a mod wins and loses. */
+  function clashes(mod: Mod) {
     const involved = conflicts.filter((conflict) => conflict.mods.includes(mod.name));
-    if (!involved.length) return "";
     const lost = involved.filter((conflict) => conflict.mods.at(-1) !== mod.name).length;
-    const won = involved.length - lost;
-    return [won && `overrides ${won}`, lost && `overridden in ${lost}`].filter(Boolean).join(", ");
+    return { won: involved.length - lost, lost };
   }
+
+  let rows = $derived(shown.map((mod) => ({ mod, clash: clashes(mod) })));
 </script>
 
 <svelte:window onpointermove={drag} onpointerup={drop} onpointercancel={drop} />
 
-<ul bind:this={list}>
-  {#each shown as mod, row (mod.id)}
-    <li class={{ off: !mod.enabled, lifted: dragged?.id === mod.id }} animate:flip={{ duration: 120 }}>
+<ol bind:this={list}>
+  {#each rows as { mod, clash }, row (mod.id)}
+    <li class={{ off: !mod.enabled, lifted: dragged?.id === mod.id }} animate:flip={{ duration: 160 }}>
       <span
         class="grip"
         aria-hidden="true"
@@ -90,23 +90,25 @@
         onclick={() => toggle(mod)}
       ></button>
       <span class="name">{mod.name}</span>
-      {#if mod.enabled && clashes(mod)}
-        <span class="clash">{clashes(mod)}</span>
+      {#if mod.enabled && clash.won}
+        <span class="tag wins">wins {clash.won}</span>
       {/if}
-      <button class="icon" aria-label="Raise priority" disabled={row === 0} onclick={() => move(mod, 1)}>↑</button>
-      <button
-        class="icon"
-        aria-label="Lower priority"
-        disabled={row === shown.length - 1}
-        onclick={() => move(mod, -1)}>↓</button
-      >
-      <button class="icon remove" aria-label={`Remove ${mod.name}`} onclick={() => onremove(mod)}>✕</button>
+      {#if mod.enabled && clash.lost}
+        <span class="tag loses">loses {clash.lost}</span>
+      {/if}
+      <span class="tools">
+        <button aria-label="Raise priority" disabled={row === 0} onclick={() => move(mod, 1)}>↑</button>
+        <button aria-label="Lower priority" disabled={row === shown.length - 1} onclick={() => move(mod, -1)}
+          >↓</button
+        >
+        <button class="remove" aria-label={`Remove ${mod.name}`} onclick={() => onremove(mod)}>×</button>
+      </span>
     </li>
   {/each}
-</ul>
+</ol>
 
 <style>
-  ul {
+  ol {
     margin: 0;
     padding: 0;
     list-style: none;
@@ -115,63 +117,97 @@
   li {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.65rem 0.9rem;
+    gap: 0.85rem;
+    height: 3.25rem;
+    padding: 0 0.6rem 0 0.5rem;
     margin-bottom: 0.4rem;
-    background: var(--panel);
-    border-radius: 10px;
+    background: var(--row);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    transition:
+      background 140ms var(--ease),
+      box-shadow 140ms var(--ease);
+  }
+
+  li:hover {
+    background: color-mix(in srgb, var(--row) 55%, var(--panel));
   }
 
   li.lifted {
-    background: var(--dusk);
+    background: var(--panel);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
   }
 
   .grip {
+    padding: 0.5rem 0.15rem;
     color: var(--muted);
     cursor: grab;
+    opacity: 0.45;
     /* Without this a touch drag scrolls the page instead. */
     touch-action: none;
-    user-select: none;
+    transition: opacity 140ms var(--ease);
+  }
+
+  li:hover .grip,
+  li.lifted .grip {
+    opacity: 1;
+  }
+
+  .name {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 140ms var(--ease);
   }
 
   li.off .name {
     color: var(--muted);
   }
 
-  .name {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .tag {
+    flex: none;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
     white-space: nowrap;
   }
 
-  .clash {
-    font-size: 0.75rem;
+  .wins {
+    background: color-mix(in srgb, var(--lilac) 16%, transparent);
+    color: var(--lilac);
+  }
+
+  .loses {
+    background: color-mix(in srgb, var(--amber) 14%, transparent);
     color: var(--amber);
   }
 
   .switch {
     position: relative;
     flex: none;
-    width: 2.4rem;
-    height: 1.35rem;
+    width: 2.5rem;
+    height: 1.45rem;
     border: 0;
     border-radius: 999px;
-    background: var(--muted);
+    background: color-mix(in srgb, var(--muted) 55%, var(--panel));
     cursor: pointer;
-    transition: background 120ms;
+    transition: background 160ms var(--ease);
   }
 
   .switch::after {
     content: "";
     position: absolute;
-    top: 0.175rem;
+    top: 0.2rem;
     left: 0.2rem;
-    width: 1rem;
-    height: 1rem;
+    width: 1.05rem;
+    height: 1.05rem;
     border-radius: 50%;
     background: var(--warm-white);
-    transition: translate 120ms;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+    transition: translate 160ms var(--ease);
   }
 
   .switch[aria-checked="true"] {
@@ -179,37 +215,45 @@
   }
 
   .switch[aria-checked="true"]::after {
-    translate: 1rem 0;
+    translate: 1.05rem 0;
   }
 
-  .icon {
-    width: 1.8rem;
-    height: 1.8rem;
+  /* Quiet until the row is pointed at or one of them has keyboard focus. */
+  .tools {
+    display: flex;
+    margin-left: auto;
+    opacity: 0;
+    transition: opacity 140ms var(--ease);
+  }
+
+  li:hover .tools,
+  .tools:focus-within {
+    opacity: 1;
+  }
+
+  .tools button {
+    width: 2rem;
+    height: 2rem;
     border: 0;
-    border-radius: 6px;
+    border-radius: 999px;
     background: none;
     color: var(--grey);
-    font: inherit;
+    font-size: 1rem;
     cursor: pointer;
   }
 
-  .icon:hover:not(:disabled) {
+  .tools button:hover:not(:disabled) {
     background: var(--dusk);
     color: var(--pale);
   }
 
-  .icon:disabled {
+  .tools button:disabled {
     opacity: 0.25;
     cursor: default;
   }
 
-  .remove:hover:not(:disabled) {
+  .tools .remove:hover:not(:disabled) {
     background: var(--rose);
     color: var(--obsidian);
-  }
-
-  button:focus-visible {
-    outline: 2px solid var(--lilac);
-    outline-offset: 2px;
   }
 </style>

@@ -1,20 +1,35 @@
 <script lang="ts">
-  import type { Game } from "./api";
+  import { picture, type Game } from "./api";
 
   let { games, selected = $bindable() }: { games: Game[]; selected: Game | undefined } = $props();
+
+  let installed = $derived(games.filter((game) => game.install_dir));
+  let missing = $derived(games.filter((game) => !game.install_dir));
 </script>
+
+{#snippet cover(game: Game)}
+  {#if game.art.cover}
+    <img src={picture(game.art.cover)} alt="" />
+  {:else}
+    <span class="blank"></span>
+  {/if}
+{/snippet}
 
 <nav aria-label="Games">
   <p class="brand">openmodkit</p>
-  {#each games.filter((game) => game.install_dir) as game (game.id)}
+  {#each installed as game (game.id)}
     <button class={{ current: game.id === selected?.id }} onclick={() => (selected = game)}>
-      {game.name}
+      {@render cover(game)}
+      <span>{game.name}</span>
     </button>
   {/each}
-  {#if games.some((game) => !game.install_dir)}
+  {#if missing.length}
     <p class="heading">Not installed</p>
-    {#each games.filter((game) => !game.install_dir) as game (game.id)}
-      <p class="missing">{game.name}</p>
+    {#each missing as game (game.id)}
+      <div class="missing">
+        {@render cover(game)}
+        <span>{game.name}</span>
+      </div>
     {/each}
   {/if}
 </nav>
@@ -23,57 +38,82 @@
   nav {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    width: 16rem;
-    padding: 1rem 0.75rem;
-    border-right: 1px solid var(--panel);
+    gap: 0.2rem;
+    flex: none;
+    width: 15.5rem;
+    padding: 1.1rem 0.7rem;
     box-sizing: border-box;
+    background: var(--rail);
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
   }
 
   .brand {
-    margin: 0 0.5rem 1rem;
-    font-weight: 700;
+    margin: 0.1rem 0.6rem 1.2rem;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
     color: var(--terracotta);
   }
 
-  .heading {
-    margin: 1.25rem 0.75rem 0.25rem;
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-
+  button,
   .missing {
-    margin: 0;
-    padding: 0.6rem 0.75rem;
-    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.45rem 0.55rem;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: var(--grey);
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: left;
   }
 
   button {
-    padding: 0.6rem 0.75rem;
-    border: 0;
-    border-radius: 8px;
-    background: none;
-    color: var(--grey);
-    font: inherit;
-    text-align: left;
     cursor: pointer;
+    transition:
+      background 140ms var(--ease),
+      color 140ms var(--ease);
   }
 
   button:hover {
-    background: var(--panel);
+    background: var(--row);
     color: var(--pale);
   }
 
   button.current {
     background: var(--panel);
     color: var(--warm-white);
-    box-shadow: inset 3px 0 0 var(--terracotta);
   }
 
-  button:focus-visible {
-    outline: 2px solid var(--lilac);
+  img,
+  .blank {
+    flex: none;
+    width: 2.3rem;
+    aspect-ratio: 2 / 3;
+    border-radius: 6px;
+    object-fit: cover;
+    background: var(--panel);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+  }
+
+  .heading {
+    margin: 1.4rem 0.6rem 0.3rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .missing {
+    color: var(--muted);
+  }
+
+  .missing img {
+    filter: grayscale(1);
+    opacity: 0.45;
   }
 </style>

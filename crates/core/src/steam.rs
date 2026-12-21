@@ -52,6 +52,36 @@ pub fn find(app_id: u32) -> Result<Option<Install>, SteamError> {
     Ok(None)
 }
 
+/// Steam's own artwork for an app, where its library cache has it. Present
+/// for any game Steam has shown, installed or not.
+#[derive(Debug, Default, serde::Serialize)]
+pub struct Art {
+    /// The wide picture behind a game's library page.
+    pub hero: Option<PathBuf>,
+    /// The game's title as a transparent picture.
+    pub logo: Option<PathBuf>,
+    /// The upright cover.
+    pub cover: Option<PathBuf>,
+}
+
+pub fn art(app_id: u32) -> Art {
+    let find = |name: &str| {
+        steam_roots()
+            .into_iter()
+            .map(|root| {
+                root.join("appcache/librarycache")
+                    .join(app_id.to_string())
+                    .join(name)
+            })
+            .find(|file| file.is_file())
+    };
+    Art {
+        hero: find("library_hero.jpg"),
+        logo: find("logo.png"),
+        cover: find("library_600x900.jpg"),
+    }
+}
+
 fn read_if_present(path: &Path) -> Result<Option<String>, SteamError> {
     match std::fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),

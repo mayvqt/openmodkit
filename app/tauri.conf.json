@@ -12,12 +12,20 @@
     "windows": [
       {
         "title": "openmodkit",
-        "width": 1100,
-        "height": 720
+        "width": 1180,
+        "height": 760,
+        "minWidth": 860,
+        "minHeight": 560
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost; connect-src ipc: http://ipc.localhost",
+      "assetProtocol": {
+        "enable": true,
+        "scope": [
+          "**/appcache/librarycache/**"
+        ]
+      }
     }
   },
   "bundle": {

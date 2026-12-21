@@ -3,6 +3,7 @@
   import { getCurrentWebview } from "@tauri-apps/api/webview";
   import Conflicts from "./lib/Conflicts.svelte";
   import GameRail from "./lib/GameRail.svelte";
+  import Hero from "./lib/Hero.svelte";
   import ModList from "./lib/ModList.svelte";
   import * as api from "./lib/api";
   import type { Conflict, Game, Mod } from "./lib/api";
@@ -19,6 +20,14 @@
   let writesToGameFolder = $state(false);
 
   const fail = (reason: unknown) => (error = String(reason));
+
+  let summary = $derived.by(() => {
+    if (!mods.length) return "No mods yet";
+    const on = mods.filter((mod) => mod.enabled).length;
+    return `${mods.length} ${mods.length === 1 ? "mod" : "mods"} · ${on} on`;
+  });
+
+  let isRunning = $derived(!!selected && running.includes(selected.id));
 
   api.loadGames().then((loaded) => {
     games = loaded;
@@ -91,129 +100,280 @@
   });
 </script>
 
-<div class={["shell", { dropping }]}>
+<div class="shell">
   <GameRail {games} bind:selected />
   <main>
     {#if selected}
-      <header>
-        <h1>{selected.name}</h1>
-        {#if writesToGameFolder}
-          <button class="quiet" disabled={!!busy} onclick={restore}>Restore game folder</button>
-        {/if}
-        <button class="play" disabled={!!busy || running.includes(selected.id)} onclick={start}>
-          {running.includes(selected.id) ? "Running" : "Play"}
-        </button>
-      </header>
+      <Hero game={selected} {summary}>
+        {#snippet actions()}
+          {#if writesToGameFolder}
+            <button class="quiet" disabled={!!busy} onclick={restore}>Restore game folder</button>
+          {/if}
+          <button class={["play", { running: isRunning }]} disabled={!!busy || isRunning} onclick={start}>
+            {isRunning ? "Running" : "Play"}
+          </button>
+        {/snippet}
+      </Hero>
 
-      {#if error}
-        <p class="error" role="alert">{error}</p>
-      {/if}
-      <p class="status" aria-live="polite">{busy}</p>
-
-      {#if mods.length}
-        <p class="hint">Higher in the list wins.</p>
-        <ModList {mods} {conflicts} onchange={reorder} onremove={remove} />
-        {#if conflicts.length}
-          <Conflicts {conflicts} />
+      <section>
+        {#if mods.length}
+          <div class="heading">
+            <h2>Mods</h2>
+            <p>Higher in the list wins</p>
+          </div>
+          <ModList {mods} {conflicts} onchange={reorder} onremove={remove} />
+          {#if conflicts.length}
+            <Conflicts {conflicts} />
+          {/if}
+        {:else}
+          <div class="empty">
+            <p class="lead">Drop a mod here to install it</p>
+            <p>A .zip, .7z or .rar you downloaded. Nothing is written to the game folder.</p>
+          </div>
         {/if}
-      {:else}
-        <p class="empty">Drop a mod archive here to install it.</p>
-      {/if}
-    {:else if error}
-      <p class="error" role="alert">{error}</p>
+      </section>
     {:else if games.length}
-      <p class="empty">None of the supported games were found in your Steam libraries.</p>
+      <div class="empty tall">
+        <p class="lead">No supported games found</p>
+        <p>openmodkit looks in your Steam libraries. Install a supported game in Steam, then start openmodkit again.</p>
+      </div>
     {/if}
   </main>
+
+  <div class="notices" aria-live="polite">
+    {#if busy}
+      <p class="notice"><span class="spinner"></span>{busy}</p>
+    {/if}
+    {#if error}
+      <p class="notice error" role="alert">
+        <span>{error}</span>
+        <button aria-label="Dismiss" onclick={() => (error = "")}>×</button>
+      </p>
+    {/if}
+  </div>
+
+  {#if dropping && selected}
+    <div class="drop"><p>Drop to install into {selected.name}</p></div>
+  {/if}
 </div>
 
 <style>
   .shell {
+    position: relative;
     display: flex;
     height: 100%;
-    box-sizing: border-box;
-    border: 2px solid transparent;
-  }
-
-  .shell.dropping {
-    border-color: var(--terracotta);
   }
 
   main {
+    display: flex;
+    flex-direction: column;
     flex: 1;
     min-width: 0;
-    padding: 1.5rem 2rem;
-    overflow: auto;
+    overflow-y: auto;
   }
 
-  header {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  h1 {
+  section {
     flex: 1;
+    padding: 0.4rem 2rem 5rem;
+  }
+
+  .heading {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    margin-bottom: 0.8rem;
+  }
+
+  h2 {
     margin: 0;
-    font-size: 1.4rem;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  .heading p {
+    margin: 0;
+    font-size: 0.8rem;
     font-weight: 600;
+    color: var(--muted);
   }
 
   button {
     border: 0;
-    border-radius: 8px;
-    font: inherit;
+    border-radius: 999px;
+    font-weight: 800;
     cursor: pointer;
+    transition:
+      scale 140ms var(--ease),
+      box-shadow 140ms var(--ease),
+      opacity 140ms var(--ease);
   }
 
   button:disabled {
-    opacity: 0.5;
     cursor: default;
   }
 
-  button:focus-visible {
-    outline: 2px solid var(--lilac);
-    outline-offset: 2px;
-  }
-
   .play {
-    padding: 0.6rem 1.8rem;
+    padding: 0.85rem 2.6rem;
     background: var(--terracotta);
     color: var(--obsidian);
-    font-weight: 700;
+    font-size: 1.05rem;
+    box-shadow: var(--glow);
   }
 
-  .quiet {
-    padding: 0.6rem 1rem;
+  .play:hover:not(:disabled) {
+    scale: 1.04;
+  }
+
+  .play:active:not(:disabled) {
+    scale: 0.98;
+  }
+
+  .play:disabled:not(.running) {
+    opacity: 0.6;
+  }
+
+  .play.running {
     background: var(--panel);
-    color: var(--grey);
-  }
-
-  .status {
-    min-height: 1.2rem;
-    margin: 0.5rem 0;
-    font-size: 0.85rem;
     color: var(--lilac);
+    box-shadow: none;
   }
 
-  .hint {
-    margin: 0 0 0.6rem;
-    font-size: 0.75rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--muted);
+  /* Filled, never outlined: over artwork an outline reads as a hole. */
+  .quiet {
+    padding: 0.85rem 1.3rem;
+    background: color-mix(in srgb, var(--panel) 88%, transparent);
+    color: var(--pale);
+    font-weight: 700;
+    backdrop-filter: blur(8px);
+  }
+
+  .quiet:disabled {
+    opacity: 0.6;
   }
 
   .empty {
-    margin-top: 3rem;
-    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 11rem;
+    margin-top: 0.6rem;
+    padding: 2rem;
+    border: 2px dashed color-mix(in srgb, var(--muted) 50%, transparent);
+    border-radius: 18px;
     color: var(--muted);
+    text-align: center;
   }
 
-  .error {
-    padding: 0.6rem 0.9rem;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--rose) 15%, transparent);
-    color: var(--rose);
+  .empty.tall {
+    flex: 1;
+    margin: 2rem;
+  }
+
+  .empty p {
+    max-width: 26rem;
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .empty .lead {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: var(--grey);
+  }
+
+  .notices {
+    position: absolute;
+    right: 1.5rem;
+    bottom: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
+    max-width: 30rem;
+    pointer-events: none;
+  }
+
+  .notice {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin: 0;
+    padding: 0.7rem 1.1rem;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--panel);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+    font-size: 0.85rem;
+    font-weight: 600;
+    pointer-events: auto;
+  }
+
+  .notice.error {
+    align-items: flex-start;
+    border-color: color-mix(in srgb, var(--rose) 45%, transparent);
+    color: var(--warm-white);
+    user-select: text;
+  }
+
+  .notice.error::before {
+    content: "";
+    flex: none;
+    width: 0.55rem;
+    height: 0.55rem;
+    margin-top: 0.35rem;
+    border-radius: 50%;
+    background: var(--rose);
+  }
+
+  .notice button {
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: -0.1rem -0.4rem 0 0;
+    background: none;
+    color: var(--grey);
+    font-size: 1rem;
+  }
+
+  .notice button:hover {
+    background: var(--dusk);
+  }
+
+  .spinner {
+    width: 0.9rem;
+    height: 0.9rem;
+    border: 2px solid var(--dusk);
+    border-top-color: var(--lilac);
+    border-radius: 50%;
+    animation: spin 700ms linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  .drop {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--obsidian) 82%, transparent);
+    backdrop-filter: blur(6px);
+  }
+
+  .drop p {
+    margin: 0;
+    padding: 2.5rem 3.5rem;
+    border: 2px dashed var(--terracotta);
+    border-radius: 22px;
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: var(--terracotta);
   }
 </style>

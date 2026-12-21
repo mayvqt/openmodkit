@@ -1,7 +1,7 @@
 /* The Obsidian palette. Components use these names, never raw colours. */
 :root {
   color-scheme: dark;
-  font-family: system-ui, sans-serif;
+  font-family: "Manrope Variable", system-ui, sans-serif;
 
   --obsidian: #14121a;
   --panel: #2a2632;
@@ -14,6 +14,14 @@
   --lilac: #c9a6e8;
   --rose: #e8506a;
   --amber: #f2c14e;
+
+  /* Surfaces step up from Obsidian: the rail sits below it, rows above. */
+  --rail: color-mix(in srgb, var(--obsidian) 82%, black);
+  --row: color-mix(in srgb, var(--obsidian) 62%, var(--panel));
+  --line: color-mix(in srgb, var(--warm-white) 7%, transparent);
+  /* Terracotta's light, for the one primary action on a screen. */
+  --glow: 0 6px 28px color-mix(in srgb, var(--terracotta) 38%, transparent);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 html,
@@ -26,4 +34,36 @@ body {
   margin: 0;
   background: var(--obsidian);
   color: var(--warm-white);
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+  /* A desktop app, not a page: text is not selected by dragging over it. */
+  user-select: none;
+  cursor: default;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--lilac);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--panel) content-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
 }
