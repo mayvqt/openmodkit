@@ -131,7 +131,7 @@ async fn play(app: tauri::AppHandle, game_id: String) -> CommandResult<()> {
 }
 
 /// Takes every mod file back out of the game folder. Only does anything where
-/// `play::WRITES_TO_GAME_FOLDER`.
+/// `play::writes_to_game_folder`.
 #[tauri::command]
 async fn restore(game_id: String) -> CommandResult<()> {
     background(move || links::purge(&installed(&game(&game_id)?)?.dir).map_err(text)).await
@@ -139,7 +139,7 @@ async fn restore(game_id: String) -> CommandResult<()> {
 
 #[tauri::command]
 fn writes_to_game_folder() -> bool {
-    play::WRITES_TO_GAME_FOLDER
+    play::writes_to_game_folder()
 }
 
 fn main() {

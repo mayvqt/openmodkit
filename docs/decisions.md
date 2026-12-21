@@ -6,6 +6,17 @@ what was chosen, the main alternative rejected, **Why:** and **Revisit if:**.
 Delete entries that no longer apply; skip routine choices the code already
 explains.
 
+## 2026-12-21 On Windows the virtual file system is usvfs, loaded at run time
+
+The Windows build ships Mod Organizer 2's usvfs binaries beside the app and
+loads them when Play is pressed; without them Play links files into the game
+folder. Rejected for now: writing the file-call hooks in Rust.
+**Why:** usvfs is GPL like this project and carries years of fixes for real
+games. A Rust port is still the goal, tested against usvfs.
+**Trap:** when usvfs cannot hook a game it starts it anyway, unmodded and
+without an error. Its 32-bit helper fails like that under Proton (Wine), so
+32-bit games can only be checked on real Windows.
+
 ## 2026-12-21 On Linux the game is started directly through Proton, inside an overlay
 
 Play runs the Steam runtime and Proton itself, in a private namespace where

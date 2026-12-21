@@ -12,11 +12,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 
 use crate::game::GameDef;
-use crate::links::{self, LinkError};
+use crate::links::LinkError;
 use crate::plan::Plan;
 use crate::proton::{self, ProtonError};
 use crate::steam::Install;
 use crate::store::Store;
+use crate::view;
 
 #[derive(Debug, thiserror::Error)]
 pub enum OverlayError {
@@ -52,24 +53,9 @@ pub fn launch(
     install: &Install,
     plan: &Plan,
 ) -> Result<Child, OverlayError> {
-    // The plan as a real folder tree: the overlay's top layer. Rebuilt for
-    // each launch; the files are links, so this costs no disk space.
-    let view = store.work_dir(&game.id, "view");
-    match std::fs::remove_dir_all(&view) {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => return Err(io("cannot clear", &view)(e)),
-    }
-    std::fs::create_dir_all(&view).map_err(io("cannot create", &view))?;
-    for (path, source) in &plan.files {
-        links::place(source, &view.join(path))?;
-    }
-    // Files the game writes into its own folder land here and stay between runs.
-    let written = store.work_dir(&game.id, "overwrite");
+    let view = view::build(store, &game.id, plan)?;
     let scratch = store.work_dir(&game.id, "overwrite-work");
-    for dir in [&written, &scratch] {
-        std::fs::create_dir_all(dir).map_err(io("cannot create", dir))?;
-    }
+    std::fs::create_dir_all(&scratch).map_err(io("cannot create", &scratch))?;
 
     let run = proton::command(game, install)?;
     let mut command = Command::new(&run.program);
@@ -82,9 +68,9 @@ pub fn launch(
 
     let options = format!(
         "lowerdir={}:{},upperdir={},workdir={},userxattr",
-        escape(&view),
+        escape(&view.files),
         escape(&install.dir),
-        escape(&written),
+        escape(&view.written),
         escape(&scratch)
     );
     let mount = Mount {

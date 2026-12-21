@@ -2282,6 +2282,7 @@ dependencies = [
  "dirs",
  "include_dir",
  "libc",
+ "libloading",
  "openmodkit-mtframework",
  "rars",
  "serde",
@@ -2289,6 +2290,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "toml 0.9.12+spec-1.1.0",
+ "windows-sys 0.101.0",
  "winreg",
  "zip",
 ]
