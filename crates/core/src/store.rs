@@ -242,11 +242,20 @@ impl Store {
     pub fn remove(&self, game_id: &str, mod_id: &str) -> Result<(), StoreError> {
         // Matched against what is installed, so an id can never name a path
         // outside the store.
-        if !self.mods(game_id)?.iter().any(|m| m.id == mod_id) {
+        let mods = self.mods(game_id)?;
+        if !mods.iter().any(|m| m.id == mod_id) {
             return Err(StoreError::NoSuchMod(mod_id.to_owned()));
         }
         let mod_dir = self.game_dir(game_id).join("mods").join(mod_id);
-        std::fs::remove_dir_all(&mod_dir).map_err(io("cannot delete", &mod_dir))
+        std::fs::remove_dir_all(&mod_dir).map_err(io("cannot delete", &mod_dir))?;
+        // Dropped from the profile too, or installing the mod again would
+        // bring back its old place and switch.
+        let kept: Vec<(String, bool)> = mods
+            .into_iter()
+            .filter(|m| m.id != mod_id)
+            .map(|m| (m.id, m.enabled))
+            .collect();
+        self.set_order(game_id, &kept)
     }
 
     fn profile(&self, game_id: &str) -> Result<Profile, StoreError> {
@@ -368,7 +377,10 @@ mod tests {
             (second.id.as_str(), false)
         );
         store.remove(&game.id, &second.id).unwrap();
-        assert_eq!(store.mods(&game.id).unwrap(), [first]);
+        assert_eq!(store.mods(&game.id).unwrap(), std::slice::from_ref(&first));
+        // Installed again it is a fresh mod: last, and switched on.
+        let again = store.install(&game, None, &archive).unwrap();
+        assert_eq!(store.mods(&game.id).unwrap(), [first, again]);
         assert!(store.remove(&game.id, "../..").is_err());
     }
 }
