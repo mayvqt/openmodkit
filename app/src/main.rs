@@ -18,6 +18,7 @@ struct Game {
     #[serde(flatten)]
     def: GameDef,
     install_dir: Option<PathBuf>,
+    art: steam::Art,
 }
 
 type CommandResult<T> = Result<T, String>;
@@ -58,7 +59,12 @@ fn games() -> CommandResult<Vec<Game>> {
         .into_iter()
         .map(|def| {
             let install_dir = steam::find(def.steam_app_id).map_err(text)?.map(|i| i.dir);
-            Ok(Game { def, install_dir })
+            let art = steam::art(def.steam_app_id);
+            Ok(Game {
+                def,
+                install_dir,
+                art,
+            })
         })
         .collect()
 }

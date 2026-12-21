@@ -242,11 +242,20 @@ impl Store {
     pub fn remove(&self, game_id: &str, mod_id: &str) -> Result<(), StoreError> {
         // Matched against what is installed, so an id can never name a path
         // outside the store.
-        if !self.mods(game_id)?.iter().any(|m| m.id == mod_id) {
+        let mods = self.mods(game_id)?;
+        if !mods.iter().any(|m| m.id == mod_id) {
             return Err(StoreError::NoSuchMod(mod_id.to_owned()));
         }
         let mod_dir = self.game_dir(game_id).join("mods").join(mod_id);
-        std::fs::remove_dir_all(&mod_dir).map_err(io("cannot delete", &mod_dir))
+        std::fs::remove_dir_all(&mod_dir).map_err(io("cannot delete", &mod_dir))?;
+        // Dropped from the profile too, or installing the mod again would
+        // bring back its old place and switch.
+        let kept: Vec<(String, bool)> = mods
+            .into_iter()
+            .filter(|m| m.id != mod_id)
+            .map(|m| (m.id, m.enabled))
+            .collect();
+        self.set_order(game_id, &kept)
     }
 
     fn profile(&self, game_id: &str) -> Result<Profile, StoreError> {
@@ -261,19 +270,34 @@ impl Store {
     }
 }
 
-/// A mod's name from its download's file name. Nexus Mods appends
-/// `-<mod id>-<version, dashed>-<upload time>`, which is dropped.
+/// A mod's name from its download's file name, without what Nexus Mods adds
+/// to it: either `-<mod id>-<version, dashed>-<upload time>`, or
+/// ` <mod id> <version> <upload date> <code>`.
 fn display_name(file_stem: &str) -> String {
-    let mut parts: Vec<&str> = file_stem.split('-').collect();
-    let is_upload_time = |part: &str| part.len() >= 9 && part.bytes().all(|b| b.is_ascii_digit());
-    if parts.len() > 2 && parts.last().copied().is_some_and(is_upload_time) {
-        parts.pop();
-        let is_version_part =
-            |part: &str| part.len() <= 6 && part.bytes().any(|b| b.is_ascii_digit());
+    let is_version_part = |part: &str| part.len() <= 6 && part.bytes().any(|b| b.is_ascii_digit());
+    let without_version = |mut parts: Vec<&str>, joint: &str| {
         while parts.len() > 1 && parts.last().copied().is_some_and(is_version_part) {
             parts.pop();
         }
-        return parts.join("-");
+        parts.join(joint)
+    };
+
+    let mut dashed: Vec<&str> = file_stem.split('-').collect();
+    let is_upload_time = |part: &str| part.len() >= 9 && part.bytes().all(|b| b.is_ascii_digit());
+    if dashed.len() > 2 && dashed.last().copied().is_some_and(is_upload_time) {
+        dashed.pop();
+        return without_version(dashed, "-");
+    }
+    let spaced: Vec<&str> = file_stem.split(' ').collect();
+    // An upload date looks like `2026-09-29T22-47Z`.
+    let is_upload_date = |part: &&str| {
+        part.len() == 17
+            && part.ends_with('Z')
+            && part.as_bytes()[10] == b'T'
+            && part.as_bytes()[4] == b'-'
+    };
+    if let Some(at) = spaced.iter().position(is_upload_date).filter(|at| *at > 0) {
+        return without_version(spaced[..at].to_vec(), " ");
     }
     file_stem.to_owned()
 }
@@ -341,6 +365,10 @@ mod tests {
 
         // The wrapper folders are gone: the files sit at the game root.
         assert_eq!(first.name, "Better Doors");
+        assert_eq!(
+            display_name("BhdTool 114 1.6 2026-09-29T22-47Z 37ApROwwQ"),
+            "BhdTool"
+        );
         assert_eq!(first.id, "better-doors");
         assert_eq!(second.id, "better-doors-2");
         let door = store
@@ -368,7 +396,10 @@ mod tests {
             (second.id.as_str(), false)
         );
         store.remove(&game.id, &second.id).unwrap();
-        assert_eq!(store.mods(&game.id).unwrap(), [first]);
+        assert_eq!(store.mods(&game.id).unwrap(), std::slice::from_ref(&first));
+        // Installed again it is a fresh mod: last, and switched on.
+        let again = store.install(&game, None, &archive).unwrap();
+        assert_eq!(store.mods(&game.id).unwrap(), [first, again]);
         assert!(store.remove(&game.id, "../..").is_err());
     }
 }
