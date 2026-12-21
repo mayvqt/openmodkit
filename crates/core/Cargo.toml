@@ -22,8 +22,5 @@ libloading = "0.9.1"
 windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading"] }
 winreg = "0.56"
 
-[target.'cfg(not(windows))'.dependencies]
-dirs = "7"
-
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2.192"
