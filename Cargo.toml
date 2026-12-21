@@ -10,5 +10,6 @@ repository = "https://github.com/mayvqt/openmodkit"
 
 [workspace.dependencies]
 openmodkit-core = { path = "crates/core" }
+openmodkit-mtframework = { path = "crates/mtframework" }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"

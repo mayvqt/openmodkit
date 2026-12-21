@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Game } from "./games";
+  import type { Game } from "./api";
 
   let { games, selected = $bindable() }: { games: Game[]; selected: Game | undefined } = $props();
 </script>
