@@ -18,6 +18,11 @@ pub struct GameDef {
     pub name: String,
     pub engine: Engine,
     pub steam_app_id: u32,
+    /// The program that starts the game, relative to the game folder.
+    pub executable: String,
+    /// Names found directly in the game folder, used to line a mod's files
+    /// up with it.
+    pub root_markers: Vec<String>,
 }
 
 #[derive(Debug, thiserror::Error)]

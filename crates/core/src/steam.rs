@@ -10,27 +10,42 @@ pub struct SteamError {
     source: std::io::Error,
 }
 
-/// The folder a Steam game is installed in, or `None` if Steam does not have
-/// it installed in any of its libraries.
-pub fn install_dir(app_id: u32) -> Result<Option<PathBuf>, SteamError> {
-    for root in steam_roots() {
-        let Some(libraries) = read_if_present(&root.join("steamapps/libraryfolders.vdf"))? else {
+/// Where Steam has an app installed.
+#[derive(Debug, Clone)]
+pub struct Install {
+    /// The app's own folder.
+    pub dir: PathBuf,
+    /// The `steamapps` folder of the library holding it.
+    pub steamapps: PathBuf,
+    /// Steam's own folder.
+    pub steam_root: PathBuf,
+}
+
+/// Looks an app up in every Steam library; `None` if Steam does not have it
+/// installed.
+pub fn find(app_id: u32) -> Result<Option<Install>, SteamError> {
+    for steam_root in steam_roots() {
+        let Some(libraries) = read_if_present(&steam_root.join("steamapps/libraryfolders.vdf"))?
+        else {
             continue;
         };
         for library in values(&libraries, "path") {
             let steamapps = Path::new(&library).join("steamapps");
-            let Some(manifest) =
-                read_if_present(&steamapps.join(format!("appmanifest_{app_id}.acf")))?
-            else {
+            let manifest = steamapps.join(format!("appmanifest_{app_id}.acf"));
+            let Some(manifest) = read_if_present(&manifest)? else {
                 continue;
             };
             // A manifest can outlive its files, for example on an unplugged drive.
-            let found = values(&manifest, "installdir")
+            let dir = values(&manifest, "installdir")
                 .into_iter()
                 .map(|name| steamapps.join("common").join(name))
                 .find(|dir| dir.is_dir());
-            if found.is_some() {
-                return Ok(found);
+            if let Some(dir) = dir {
+                return Ok(Some(Install {
+                    dir,
+                    steamapps,
+                    steam_root,
+                }));
             }
         }
     }
@@ -50,7 +65,7 @@ fn read_if_present(path: &Path) -> Result<Option<String>, SteamError> {
 
 /// Every value stored under `key` in one of Steam's text files, which hold
 /// one `"key" "value"` pair per line with backslashes doubled.
-fn values(text: &str, key: &str) -> Vec<String> {
+pub(crate) fn values(text: &str, key: &str) -> Vec<String> {
     text.lines()
         .filter_map(|line| {
             let mut parts = line.trim().split('"');

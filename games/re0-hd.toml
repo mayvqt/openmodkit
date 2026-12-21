@@ -2,3 +2,5 @@ id = "re0-hd"
 name = "Resident Evil 0 HD Remaster"
 engine = "mtframework"
 steam_app_id = 339340
+executable = "re0hd.exe"
+root_markers = ["re0hd.exe", "nativePC"]
