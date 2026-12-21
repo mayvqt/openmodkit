@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { flip } from "svelte/animate";
   import type { Conflict, Mod } from "./api";
 
   let {
@@ -14,8 +15,35 @@
     onremove: (mod: Mod) => void;
   } = $props();
 
+  /** The rows as they stand while one is being dragged; unset otherwise. */
+  let dragged = $state<{ id: string; rows: Mod[] }>();
+  let list: HTMLUListElement;
+
   // Shown with the winner on top, which is how people read a list.
-  let shown = $derived([...mods].reverse());
+  let shown = $derived(dragged?.rows ?? [...mods].reverse());
+
+  // Followed on the window, not the handle: the row moves in the page as it
+  // is dragged, which would end a pointer capture held by it.
+  function drag(event: PointerEvent) {
+    if (!dragged) return;
+    const from = dragged.rows.findIndex((mod) => mod.id === dragged!.id);
+    const middles = [...list.children].map((row) => {
+      const box = row.getBoundingClientRect();
+      return box.top + box.height / 2;
+    });
+    const to = middles.filter((middle, row) => row !== from && event.clientY > middle).length;
+    if (to === from) return;
+    const rows = [...dragged.rows];
+    rows.splice(to, 0, ...rows.splice(from, 1));
+    dragged = { id: dragged.id, rows };
+  }
+
+  function drop() {
+    if (!dragged) return;
+    const next = [...dragged.rows].reverse();
+    dragged = undefined;
+    if (next.some((mod, at) => mod.id !== mods[at].id)) onchange(next);
+  }
 
   function toggle(mod: Mod) {
     onchange(mods.map((other) => (other.id === mod.id ? { ...other, enabled: !other.enabled } : other)));
@@ -41,9 +69,19 @@
   }
 </script>
 
-<ul>
+<svelte:window onpointermove={drag} onpointerup={drop} onpointercancel={drop} />
+
+<ul bind:this={list}>
   {#each shown as mod, row (mod.id)}
-    <li class={{ off: !mod.enabled }}>
+    <li class={{ off: !mod.enabled, lifted: dragged?.id === mod.id }} animate:flip={{ duration: 120 }}>
+      <span
+        class="grip"
+        aria-hidden="true"
+        onpointerdown={(event) => {
+          event.preventDefault();
+          dragged = { id: mod.id, rows: shown };
+        }}>⠿</span
+      >
       <button
         class="switch"
         role="switch"
@@ -82,6 +120,18 @@
     margin-bottom: 0.4rem;
     background: var(--panel);
     border-radius: 10px;
+  }
+
+  li.lifted {
+    background: var(--dusk);
+  }
+
+  .grip {
+    color: var(--muted);
+    cursor: grab;
+    /* Without this a touch drag scrolls the page instead. */
+    touch-action: none;
+    user-select: none;
   }
 
   li.off .name {
