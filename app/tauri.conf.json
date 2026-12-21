@@ -13,18 +13,19 @@
       {
         "title": "openmodkit",
         "width": 1180,
-        "height": 760,
-        "minWidth": 860,
-        "minHeight": 560
+        "height": 760
       }
     ],
     "security": {
       "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost; connect-src ipc: http://ipc.localhost",
       "assetProtocol": {
         "enable": true,
-        "scope": [
-          "**/appcache/librarycache/**"
-        ]
+        "scope": {
+          "allow": [
+            "**/appcache/librarycache/**"
+          ],
+          "requireLiteralLeadingDot": false
+        }
       }
     }
   },
