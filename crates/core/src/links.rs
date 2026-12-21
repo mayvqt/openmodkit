@@ -42,7 +42,7 @@ pub enum LinkError {
     },
 }
 
-fn io(action: &'static str, path: &Path) -> impl FnOnce(std::io::Error) -> LinkError {
+pub(crate) fn io(action: &'static str, path: &Path) -> impl FnOnce(std::io::Error) -> LinkError {
     let path = path.to_owned();
     move |source| LinkError::Io {
         action,

@@ -12,5 +12,9 @@ pub mod plan;
 mod proton;
 pub mod steam;
 pub mod store;
+#[cfg(windows)]
+pub mod usvfs;
+#[cfg(any(target_os = "linux", windows))]
+mod view;
 
 pub use game::{Engine, GameDef, GameDefError, bundled_games};

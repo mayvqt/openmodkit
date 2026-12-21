@@ -2,8 +2,8 @@ name: Windows build
 
 on:
   # By hand only while the app is young: nothing here is a required check.
-  # Start it with `anvil dispatch windows-build.yml`; the .exe is attached to
-  # the run.
+  # Start it with `anvil dispatch windows-build.yml`; the app and usvfs are
+  # attached to the run.
   workflow_dispatch:
 
 permissions:
@@ -30,9 +30,20 @@ jobs:
         run: |
           npm ci
           npm run tauri build -- --no-bundle
+      - name: Add usvfs beside the app
+        shell: bash
+        # The virtual file system the app loads at run time. Pinned by hash:
+        # these binaries run inside the user's games.
+        run: |
+          curl -sSfL -o usvfs.7z https://github.com/ModOrganizer2/usvfs/releases/download/v0.5.7.2/usvfs_v0.5.7.2.7z
+          echo "c6252eed78ee1c307733a4412cb68522cffc48107be4795c4e38b2b8d7c76d01  usvfs.7z" | sha256sum -c -
+          7z x -y -ousvfs usvfs.7z bin/usvfs_x64.dll bin/usvfs_x86.dll bin/usvfs_proxy_x86.exe
+          mkdir package
+          cp target/release/openmodkit.exe usvfs/bin/usvfs_x64.dll usvfs/bin/usvfs_x86.dll usvfs/bin/usvfs_proxy_x86.exe package/
+          printf 'usvfs 0.5.7.2 (usvfs_*.dll, usvfs_proxy_x86.exe) is from Mod Organizer 2,\nlicensed GPL-3.0-or-later. Source: https://github.com/ModOrganizer2/usvfs/tree/v0.5.7.2\n' > package/usvfs-NOTICE.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: openmodkit-windows
-          path: target/release/openmodkit.exe
+          path: package/
           if-no-files-found: error
           retention-days: 3
