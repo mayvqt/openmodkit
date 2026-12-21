@@ -270,19 +270,34 @@ impl Store {
     }
 }
 
-/// A mod's name from its download's file name. Nexus Mods appends
-/// `-<mod id>-<version, dashed>-<upload time>`, which is dropped.
+/// A mod's name from its download's file name, without what Nexus Mods adds
+/// to it: either `-<mod id>-<version, dashed>-<upload time>`, or
+/// ` <mod id> <version> <upload date> <code>`.
 fn display_name(file_stem: &str) -> String {
-    let mut parts: Vec<&str> = file_stem.split('-').collect();
-    let is_upload_time = |part: &str| part.len() >= 9 && part.bytes().all(|b| b.is_ascii_digit());
-    if parts.len() > 2 && parts.last().copied().is_some_and(is_upload_time) {
-        parts.pop();
-        let is_version_part =
-            |part: &str| part.len() <= 6 && part.bytes().any(|b| b.is_ascii_digit());
+    let is_version_part = |part: &str| part.len() <= 6 && part.bytes().any(|b| b.is_ascii_digit());
+    let without_version = |mut parts: Vec<&str>, joint: &str| {
         while parts.len() > 1 && parts.last().copied().is_some_and(is_version_part) {
             parts.pop();
         }
-        return parts.join("-");
+        parts.join(joint)
+    };
+
+    let mut dashed: Vec<&str> = file_stem.split('-').collect();
+    let is_upload_time = |part: &str| part.len() >= 9 && part.bytes().all(|b| b.is_ascii_digit());
+    if dashed.len() > 2 && dashed.last().copied().is_some_and(is_upload_time) {
+        dashed.pop();
+        return without_version(dashed, "-");
+    }
+    let spaced: Vec<&str> = file_stem.split(' ').collect();
+    // An upload date looks like `2026-09-29T22-47Z`.
+    let is_upload_date = |part: &&str| {
+        part.len() == 17
+            && part.ends_with('Z')
+            && part.as_bytes()[10] == b'T'
+            && part.as_bytes()[4] == b'-'
+    };
+    if let Some(at) = spaced.iter().position(is_upload_date).filter(|at| *at > 0) {
+        return without_version(spaced[..at].to_vec(), " ");
     }
     file_stem.to_owned()
 }
@@ -350,6 +365,10 @@ mod tests {
 
         // The wrapper folders are gone: the files sit at the game root.
         assert_eq!(first.name, "Better Doors");
+        assert_eq!(
+            display_name("BhdTool 114 1.6 2026-09-29T22-47Z 37ApROwwQ"),
+            "BhdTool"
+        );
         assert_eq!(first.id, "better-doors");
         assert_eq!(second.id, "better-doors-2");
         let door = store
