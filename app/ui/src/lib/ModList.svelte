@@ -82,13 +82,6 @@
           dragged = { id: mod.id, rows: shown };
         }}>⠿</span
       >
-      <button
-        class="switch"
-        role="switch"
-        aria-checked={mod.enabled}
-        aria-label={`Use ${mod.name}`}
-        onclick={() => toggle(mod)}
-      ></button>
       <span class="name">{mod.name}</span>
       {#if mod.enabled && clash.won}
         <span class="tag wins">wins {clash.won}</span>
@@ -103,6 +96,13 @@
         >
         <button class="remove" aria-label={`Remove ${mod.name}`} onclick={() => onremove(mod)}>×</button>
       </span>
+      <button
+        class="switch"
+        role="switch"
+        aria-checked={mod.enabled}
+        aria-label={`Use ${mod.name}`}
+        onclick={() => toggle(mod)}
+      ></button>
     </li>
   {/each}
 </ol>
@@ -117,9 +117,9 @@
   li {
     display: flex;
     align-items: center;
-    gap: 0.85rem;
+    gap: 0.7rem;
     height: 3.25rem;
-    padding: 0 0.6rem 0 0.5rem;
+    padding: 0 0.9rem 0 0.5rem;
     margin-bottom: 0.4rem;
     background: var(--row);
     border: 1px solid var(--line);
