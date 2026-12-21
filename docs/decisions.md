@@ -6,6 +6,14 @@ what was chosen, the main alternative rejected, **Why:** and **Revisit if:**.
 Delete entries that no longer apply; skip routine choices the code already
 explains.
 
+## 2026-12-21 Mods are stored beside the program
+
+The store is a `mods` folder next to the executable, not the user's data
+folder. **Why:** the app and its mods are one folder that can be moved,
+backed up or put on another drive. **Traps:** the app cannot be installed
+somewhere it cannot write, such as `/usr/bin`; and a development build keeps
+its store in `target/`, where a clean build deletes it.
+
 ## 2026-12-21 On Windows the virtual file system is usvfs, loaded at run time
 
 The Windows build ships Mod Organizer 2's usvfs binaries beside the app and

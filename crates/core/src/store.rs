@@ -55,10 +55,6 @@ struct ProfileEntry {
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
-    #[cfg(not(windows))]
-    #[error("this system has no user data folder to keep mods in")]
-    NoDataDir,
-    #[cfg(windows)]
     #[error("cannot tell which folder the program is in, to keep mods beside it: {0}")]
     NoProgramDir(std::io::Error),
     #[error("{action} {path}: {source}")]
@@ -94,22 +90,12 @@ pub struct Store {
 }
 
 impl Store {
-    /// The store this system uses. On Windows it is a `mods` folder beside
-    /// the program, so the app and its mods move together as one folder;
-    /// elsewhere programs live in system folders, and it is the user's data
-    /// folder.
+    /// The store: a `mods` folder beside the program, so the app and its
+    /// mods move together as one folder, onto any drive.
     pub fn open() -> Result<Self, StoreError> {
-        #[cfg(windows)]
-        {
-            let program = std::env::current_exe().map_err(StoreError::NoProgramDir)?;
-            let beside = program.parent().expect("a program file is in a folder");
-            Ok(Self::at(beside.join("mods")))
-        }
-        #[cfg(not(windows))]
-        {
-            let data = dirs::data_dir().ok_or(StoreError::NoDataDir)?;
-            Ok(Self::at(data.join("openmodkit")))
-        }
+        let program = std::env::current_exe().map_err(StoreError::NoProgramDir)?;
+        let beside = program.parent().expect("a program file is in a folder");
+        Ok(Self::at(beside.join("mods")))
     }
 
     pub fn at(root: PathBuf) -> Self {

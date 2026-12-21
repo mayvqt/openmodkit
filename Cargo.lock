@@ -2285,7 +2285,6 @@ dependencies = [
 name = "openmodkit-core"
 version = "0.1.0"
 dependencies = [
- "dirs",
  "include_dir",
  "libc",
  "libloading",
