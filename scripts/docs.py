@@ -34,7 +34,7 @@ import re
 import subprocess
 import sys
 import tomllib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True).stdout.strip())
 CONFIG = ROOT / "docs/map/map.toml"
@@ -52,8 +52,8 @@ INDEX_FILES = ("mod.rs", "lib.rs", "main.rs", "src/lib.rs", "src/main.rs", "__in
 
 
 def git_files():
-    out = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    return sorted(f for f in out.splitlines() if (ROOT / f).is_file())
+    out = subprocess.run(["git", "ls-files", "-coz", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    return sorted(f for f in out.split("\0") if f and (ROOT / f).is_file())
 
 
 def glob_re(pattern):
@@ -174,7 +174,7 @@ def load_config():
     try:
         return tomllib.loads(CONFIG.read_text(encoding="utf-8")) if CONFIG.exists() else {}
     except tomllib.TOMLDecodeError as e:
-        sys.exit(f"{CONFIG.relative_to(ROOT)}: {e}")
+        sys.exit(f"{CONFIG.relative_to(ROOT).as_posix()}: {e}")
 
 
 class Map:
@@ -184,7 +184,7 @@ class Map:
         settings = cfg.pop("map", {})
         self.max_rows = settings.get("max_rows", 60)
         self.entries = cfg
-        dirs = sorted({d for f in files for d in map(str, list(Path(f).parents)[:-1])})
+        dirs = sorted({d for f in files for d in map(str, list(PurePosixPath(f).parents)[:-1])})
         areas = set()
         for g in settings.get("areas", ["*/"]):
             drop, g = g.startswith("!"), g.lstrip("!")
@@ -195,7 +195,7 @@ class Map:
             areas = areas - found if drop else areas | found
         # A Rust module that is both x.rs and x/ is one area, x.
         self.areas = sorted(a for a in areas if not (a.endswith(".rs") and a[:-3] in areas))
-        rel = CONFIG.relative_to(ROOT)
+        rel = CONFIG.relative_to(ROOT).as_posix()
         for key in self.entries:
             if key not in self.areas:
                 errors.append(f"{rel}: [\"{key}\"] is not an area (renamed or removed?)")
@@ -220,7 +220,7 @@ class Map:
 
     def render(self, page, globs):
         here = page.parent
-        link = lambda target: os.path.relpath(ROOT / target, here)
+        link = lambda target: Path(os.path.relpath(ROOT / target, here)).as_posix()
         rows = ["| Area | What | Tests | Docs |", "| --- | --- | --- | --- |"]
         for area in self.areas:
             if globs and not selected(area, globs):
@@ -243,7 +243,7 @@ class Map:
             cells = [f"`{area}`", what, ", ".join(tests), ", ".join(docs)]
             rows.append("| " + " | ".join(c.replace("|", "\\|") for c in cells) + " |")
         if len(rows) - 2 > self.max_rows:
-            self.errors.append(f"{page.relative_to(ROOT)}: map block has {len(rows) - 2} rows (max_rows {self.max_rows}); "
+            self.errors.append(f"{page.relative_to(ROOT).as_posix()}: map block has {len(rows) - 2} rows (max_rows {self.max_rows}); "
                                "split it into pages in docs/map/, one per area group, with `map <globs>` blocks")
         return "\n".join(rows) + "\n"
 
@@ -254,9 +254,12 @@ def regenerate(page, text, the_map, errors):
         if what == "map" or what.startswith("map "):
             body = the_map.render(page, what.split()[1:])
         else:
-            r = subprocess.run(what, shell=True, cwd=ROOT, capture_output=True, text=True)
+            # sh by name, not shell=True: on Windows that is cmd.exe, which reads the same command differently.
+            # A Python command there prints the old code page unless told otherwise.
+            r = subprocess.run(["sh", "-c", what], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                               env={**os.environ, "PYTHONUTF8": "1"})
             if r.returncode:
-                errors.append(f"{page.relative_to(ROOT)}: `{what}` failed: {r.stderr.strip()[:300]}")
+                errors.append(f"{page.relative_to(ROOT).as_posix()}: `{what}` failed: {r.stderr.strip()[:300]}")
                 return m.group(0)
             body = r.stdout if r.stdout.endswith("\n") or not r.stdout else r.stdout + "\n"
         return m.group(1) + body + m.group(4)
@@ -324,7 +327,7 @@ def main():
                 if check_only:
                     errors.append(f"{name}: generated block is stale; run python3 scripts/docs.py")
                 else:
-                    page.write_text(new, encoding="utf-8")
+                    page.write_text(new, encoding="utf-8", newline="\n")
                     text = new
         check_page(name, text, errors)
     print("\n".join(dict.fromkeys(errors)), end="\n" if errors else "")
@@ -333,4 +336,5 @@ def main():
 
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
+    sys.stdout.reconfigure(encoding="utf-8")  # A pipe on Windows takes the old code page, which lacks most characters.
     sys.exit(main())
